@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{room}} - DjChat</title>
+
+  <!-- Fonts -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <!-- Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <!-- Option 1: Include in HTML -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.3.0/font/bootstrap-icons.css">
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+      --glass: rgba(255, 255, 255, 0.15);
+      --glass-dark: rgba(20, 20, 40, 0.7);
+      --text: #fff;
+      --sent: linear-gradient(135deg, #7ef59f, #3fe8c0);
+      --received: rgba(255, 255, 255, 0.25);
+      --border: rgba(255, 255, 255, 0.3);
+    }
+
+    [data-theme="dark"] {
+      --glass: rgba(20, 20, 40, 0.7);
+      --glass-dark: rgba(10, 10, 30, 0.8);
+      --text: #e0f7ff;
+      --received: rgba(255, 255, 255, 0.15);
+      --border: rgba(0, 255, 255, 0.3);
+    }
+
+    /* Animated Gradient Background */
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Inter', sans-serif;
+      background: var(--bg-gradient);
+      background-size: 400% 400%;
+      animation: gradientShift 15s ease infinite;
+      color: var(--text);
+      overflow-x: hidden;
+      transition: background 0.5s ease;
+    }
+
+    @keyframes gradientShift {
+      0% {
+        background-position: 0% 50%;
+      }
+
+      50% {
+        background-position: 100% 50%;
+      }
+
+      100% {
+        background-position: 0% 50%;
+      }
+    }
+
+    /* Header with Dark Mode Toggle */
+    .header {
+      text-align: center;
+      padding: 20px 15px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header h1 {
+      font-family: 'Poppins', sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #fff, #a0f1ff);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin: 0;
+    }
+
+    .header p {
+      font-size: 14px;
+      opacity: 0.9;
+      margin: 5px 0 0;
+    }
+
+    .theme-toggle {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      width: 50px;
+      height: 28px;
+      position: relative;
+      cursor: pointer;
+      transition: 0.4s;
+    }
+
+    .theme-toggle::before {
+      content: '';
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fff;
+      top: 3px;
+      left: 4px;
+      transition: 0.4s;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    [data-theme="dark"] .theme-toggle::before {
+      transform: translateX(22px);
+      background: #00f5ff;
+    }
+
+    /* ===== Chat Container ===== */
+    .chat-container {
+      max-width: 900px;
+      margin: 15px auto;
+      background: var(--glass);
+      border-radius: 28px;
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 140px);
+      max-height: 800px;
+    }
+
+    /* ===== Messages Area ===== */
+    .messages {
+      flex: 1;
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      scroll-snap-type: y mandatory;
+    }
+
+    .messages::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .messages::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.4);
+      border-radius: 10px;
+    }
+
+    /* ===== Message Bubble with 3D Tilt ===== */
+    .message {
+      max-width: 70%;
+      padding: 14px 20px;
+      border-radius: 22px;
+      position: relative;
+      opacity: 0;
+      transform: translateY(30px) scale(0.95);
+      animation: messageSlide 0.6s ease-out forwards;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+      scroll-snap-align: end;
+      transition: transform 0.3s ease;
+    }
+
+    @keyframes messageSlide {
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .message.sent {
+      align-self: flex-end;
+      background: var(--sent);
+      color: #000;
+      border-bottom-right-radius: 8px;
+    }
+
+    .message.received {
+      align-self: flex-start;
+      background: var(--received);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 8px;
+    }
+
+    .message:hover {
+      transform: perspective(1000px) rotateX(2deg) rotateY(2deg) !important;
+      z-index: 5;
+    }
+
+    .message .user {
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .message .user .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--glass);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      color: #fff;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      overflow: hidden;
+    }
+
+    .message .user .avatar::before {
+      content: '';
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, transparent, rgba(255, 255, 255, 0.3));
+      transform: translateX(-100%);
+      transition: 0.6s;
+    }
+
+    .message:hover .avatar::before {
+      transform: translateX(100%);
+    }
+
+    .message .text {
+      font-size: 15.5px;
+      line-height: 1.55;
+      word-wrap: break-word;
+    }
+
+    .message .time {
+      font-size: 11px;
+      opacity: 0.75;
+      margin-top: 8px;
+      text-align: right;
+      font-weight: 500;
+    }
+
+    /* ===== Input Area ===== */
+    .input-area {
+      padding: 12px;
+      background: var(--glass-dark);
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex: 1;
+    }
+
+    .input-group input {
+      flex: 1;
+      padding: 16px 20px;
+      border: none;
+      outline: none;
+      border-radius: 50px;
+      background: rgba(255, 255, 255, 0.2);
+      color: var(--text);
+      font-size: 15px;
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      transition: all 0.4s ease;
+    }
+
+    .input-group input::placeholder {
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .input-group input:focus {
+      background: rgba(255, 255, 255, 0.3);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.4);
+      transform: scale(1.02);
+    }
+
+    .emoji-btn,
+    .send-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #7ef59f, #3fe8c0);
+      border: none;
+      color: #000;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(62, 232, 192, 0.4);
+      transition: all 0.4s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .emoji-btn {
+      background: linear-gradient(135deg, #ff9a9e, #fad0c4);
+    }
+
+    .send-btn:hover,
+    .emoji-btn:hover {
+      transform: translateY(-5px) scale(1.12);
+      box-shadow: 0 10px 25px rgba(62, 232, 192, 0.5);
+    }
+
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.6);
+      transform: scale(0);
+      animation: rippleEffect 0.6s ease-out;
+    }
+
+    @keyframes rippleEffect {
+      to {
+        transform: scale(4);
+        opacity: 0;
+      }
+    }
+
+    /* Emoji Picker */
+    .emoji-picker {
+      position: absolute;
+      bottom: 80px;
+      right: 20px;
+      background: var(--glass);
+      border-radius: 16px;
+      padding: 12px;
+      display: none;
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+      z-index: 100;
+    }
+
+    .emoji-picker.show {
+      display: block;
+      animation: fadeIn 0.3s;
+    }
+
+    .emoji-picker span {
+      font-size: 20px;
+      cursor: pointer;
+      margin: 4px;
+      transition: 0.2s;
+    }
+
+    .emoji-picker span:hover {
+      transform: scale(1.3);
+    }
+
+    /* Typing Indicator */
+    .typing {
+      align-self: flex-start;
+      background: var(--received);
+      padding: 12px 18px;
+      border-radius: 20px;
+      font-style: italic;
+      color: rgba(255, 255, 255, 0.8);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 8px;
+    }
+
+    .typing span {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background: #fff;
+      border-radius: 50%;
+      margin: 0 3px;
+      animation: typingDot 1.4s infinite;
+    }
+
+    @keyframes typingDot {
+
+      0%,
+      100% {
+        transform: translateY(0);
+      }
+
+      50% {
+        transform: translateY(-6px);
+      }
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .chat-container {
+        margin: 10px;
+        border-radius: 20px;
+        height: calc(100vh - 80px);
+      }
+
+      .header h1 {
+        font-size: 22px;
+      }
+
+      .message {
+        max-width: 88%;
+      }
+
+      .input-area {
+        padding: 14px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="header">
+    <div>
+      <!-- <h1>{{room}}</h1> -->
+
+    </div>
+    <div>
+      <h1 style="text-align: center;">WELCOME to {{room}}'s Room</h1>
+
+    </div>
+    <div class="theme-toggle" id="themeToggle"></div>
+  </div>
+
+  <div class="chat-container">
+    <div id="display" class="messages"></div>
+
+    <div class="input-area">
+      <div class="input-group">
+        {% csrf_token %}
+        <input type="hidden" name="username" id="username" value="{{username}}" />
+        <input type="hidden" name="room_id" id="room_id" value="{{room_details.id}}" />
+        <input type="text" name="message" id="message" placeholder="Type a message..." autocomplete="off" />
+        <button type="button" class="emoji-btn" id="emojiBtn"><i class="bi bi-emoji-smile"></i></button>
+        <button type="submit" class="send-btn" id="sendBtn"><i class="bi bi-arrow-right-circle"></i></button>
+      </div>
+      <div class="emoji-picker" id="emojiPicker">
+        <span>👍</span><span>❤️</span><span>😁</span><span>😍</span><span>😔</span><span>😤</span>
+        <span>🙈</span><span>🐒</span><span>🦮</span><span>🐇</span><span>😔</span><span>🪰</span>
+
+
+      </div>
+    </div>
+  </div>
+  <p style="text-align: center; margin-top: -5px;">Real-time Chat App Developed By Bikash & Manoj</p>
+
+  <!-- jQuery -->
+  <script src="https://code.jquery.com/jquery-3.1.1.min.js"></script>
+
+  <script>
+    const display = $("#display");
+    const messageInput = $("#message");
+    let lastMessageCount = 0;
+
+    // Theme Toggle
+    const themeToggle = document.getElementById('themeToggle');
+    themeToggle.addEventListener('click', () => {
+      document.body.setAttribute('data-theme',
+        document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'
+      );
+    });
+
+    // 3D Tilt on Hover
+    document.querySelectorAll('.message').forEach(msg => {
+      msg.addEventListener('mousemove', (e) => {
+        const rect = msg.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const centerX = rect.width / 2;
+        const centerY = rect.height / 2;
+        const rotateX = (y - centerY) / 10;
+        const rotateY = (centerX - x) / 10;
+        msg.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.02)`;
+      });
+      msg.addEventListener('mouseleave', () => {
+        msg.style.transform = 'perspective(1000px) rotateX(0) rotateY(0) scale(1)';
+      });
+    });
+
+    // Avatar Gradient
+    function getAvatarGradient(username) {
+      const colors = ['#667eea-#764ba2', '#f093fb-#f5576c', '#4facfe-#00f2fe', '#43e97b-#38f9d7', '#fa709a-#fee140'];
+      const index = username.charCodeAt(0) % colors.length;
+      return `linear-gradient(135deg, ${colors[index]})`;
+    }
+
+    // Format Time
+    function formatTime(dateString) {
+      const date = new Date(dateString);
+      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Load Messages
+    function loadMessages() {
+      $.ajax({
+        type: 'GET',
+        url: `/getMessages/{{room}}/`,
+        success: function (response) {
+          const messages = response.messages;
+          if (messages.length === lastMessageCount) return;
+
+          const newMessages = messages.slice(lastMessageCount);
+          lastMessageCount = messages.length;
+
+          newMessages.forEach((msg, index) => {
+            setTimeout(() => {
+              const isSent = msg.user === "{{username}}";
+              const gradient = getAvatarGradient(msg.user);
+              const firstLetter = msg.user.charAt(0).toUpperCase();
+
+              const bubble = `
+                <div class="message ${isSent ? 'sent' : 'received'}">
+                  <div class="user">
+                    <div class="avatar" style="background: ${gradient}">${firstLetter}</div>
+                    <span>${msg.user}</span>
+                  </div>
+                  <div class="text">${msg.value}</div>
+                  <div class="time">${formatTime(msg.date)}</div>
+                </div>
+              `;
+
+              display.append(bubble);
+              scrollToBottom();
+            }, index * 120);
+          });
+        }
+      });
+    }
+
+    // Scroll to Bottom
+    function scrollToBottom() {
+      const messages = document.querySelector('.messages');
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    // Send Message
+    $('#sendBtn, #message').on('keydown click', function (e) {
+      if (e.type === 'keydown' && e.key !== 'Enter') return;
+      if (e.type === 'click' && e.target.id !== 'sendBtn') return;
+      e.preventDefault();
+
+      const message = messageInput.val().trim();
+      if (!message) return;
+
+      $.ajax({
+        type: 'POST',
+        url: '/send',
+        data: {
+          username: $('#username').val(),
+          room_id: $('#room_id').val(),
+          message: message,
+          csrfmiddlewaretoken: $('input[name=csrfmiddlewaretoken]').val(),
+        },
+        success: function () {
+          messageInput.val('');
+          confetti({ particleCount: 80, spread: 70, origin: { y: 0.7 } });
+          loadMessages();
+        }
+      });
+    });
+
+    // Emoji Picker
+    $('#emojiBtn').on('click', function () {
+      $('#emojiPicker').toggleClass('show');
+    });
+
+    $(document).on('click', '.emoji-picker span', function () {
+      const emoji = $(this).text();
+      messageInput.val(messageInput.val() + emoji);
+      $('#emojiPicker').removeClass('show');
+      messageInput.focus();
+    });
+
+    // Ripple Effect
+    $('.send-btn, .emoji-btn').on('click', function (e) {
+      const btn = $(this);
+      const ripple = $('<span class="ripple"></span>');
+      const diameter = Math.max(btn.outerWidth(), btn.outerHeight());
+      const radius = diameter / 2;
+      const x = e.pageX - btn.offset().left - radius;
+      const y = e.pageY - btn.offset().top - radius;
+
+      ripple.css({ width: diameter, height: diameter, left: x, top: y }).appendTo(btn);
+      setTimeout(() => ripple.remove(), 600);
+    });
+
+    // Init
+    $(document).ready(function () {
+      loadMessages();
+      setInterval(loadMessages, 1500);
+    });
+  </script>
+</body>
+
+</html>
